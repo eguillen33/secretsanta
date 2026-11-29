@@ -4,7 +4,7 @@ import { Translations } from './config';
 // Started from upstream arcanis/secretsanta#51.
 export const es: Translations = {
   language: {
-    flag: "🇪🇸",
+    flag: "🇲🇽",
     name: "Español",
   },
   errors: {

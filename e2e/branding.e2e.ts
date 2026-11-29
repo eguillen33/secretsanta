@@ -4,6 +4,11 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./');
 });
 
+test('the page is titled for Cervantes Christmas', async ({ page }) => {
+  await expect(page).toHaveTitle('Cervantes Christmas Secret Santa');
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Cervantes Christmas Secret Santa');
+});
+
 test('the footer credits the fork and links to the original', async ({ page }) => {
   await expect(page.getByText('Forked by Ed Guillen in winter of 2026 for Cervantes Christmas')).toBeVisible();
   await expect(page.getByRole('link', { name: "Based on Maël's original" })).toHaveAttribute('href', 'https://github.com/arcanis/secretsanta');
