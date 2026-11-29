@@ -71,7 +71,7 @@ test('a result link shows the right receiver', async ({ page }) => {
   const aliceReceiver = pairings.find(p => p.giver.name === 'Alice')!.receiver.name;
   expect(aliceReceiver).toBe('Carl');
 
-  await page.getByText('Alice:', { exact: true }).locator('xpath=following-sibling::button[1]').click();
+  await page.getByText('Alice:', { exact: true }).locator('xpath=following-sibling::*[1]//button').click();
   // The app writes to the clipboard asynchronously, so wait for the link to land there
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()), { timeout: 10_000 })
     .toContain('/secretsanta/pairing?');

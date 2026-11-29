@@ -98,6 +98,7 @@ export const en = {
     exportCSV: "Export as CSV",
     copySecretLink: "Copy Secret Link",
     linkCopied: "Added to clipboard!",
+    copyManually: "Your browser blocked copying. Select the link below and copy it yourself:",
     for: "for"
   },
   footer: {

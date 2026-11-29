@@ -102,6 +102,7 @@ export const es: Translations = {
     exportCSV: "Exportar como CSV",
     copySecretLink: "Copiar enlace secreto",
     linkCopied: "¡Copiado al portapapeles!",
+    copyManually: "Tu navegador bloqueó la copia. Selecciona el enlace de abajo y cópialo manualmente:",
     for: "para"
   },
   footer: {

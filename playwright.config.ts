@@ -29,8 +29,10 @@ export default defineConfig({
       },
     },
   ],
+  // A static server that behaves like GitHub Pages (no SPA rewrite), so tests
+  // catch paths that only work under a dev server
   webServer: {
-    command: `yarn vite build && yarn vite preview --port ${PORT} --strictPort`,
+    command: `yarn vite build && node e2e/github-pages-server.mjs ${PORT}`,
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
