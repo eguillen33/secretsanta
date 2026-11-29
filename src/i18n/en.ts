@@ -17,6 +17,10 @@ export const en = {
     groupTooLarge: "Group \"{{group}}\" has {{count}} of {{total}} participants. A group can hold at most half of them.",
     mustRuleInGroup: "{{name}} can't be forced to give to {{target}}: they are in the same group",
     hashInName: "Names can't contain \"#\": {{name}}",
+    preventConflictsWithForce: "{{name}} and {{target}} can't be both prevented and forced: preventing a pairing works both ways",
+    groupNameEmpty: "Enter a group name",
+    groupNameDuplicate: "A group with this name already exists",
+    groupNameInvalid: "Group names can't contain \"!\", \"=\" or \"#\"",
     line: "Line {{number}}"
   },
   home: {
@@ -63,8 +67,20 @@ export const en = {
     hintLabel: 'Gift Hint',
     hintPlaceholder: 'Enter a hint about gift preferences (optional)',
     groupLabel: 'Group',
-    groupPlaceholder: 'e.g., Smith family (optional)',
+    noGroup: 'No group',
+    noGroupsYet: 'Create groups in the Groups section to pick one here.',
     groupHelp: 'People in the same group never draw each other.',
+  },
+  groups: {
+    title: "Groups",
+    help: "People in the same group never draw each other. Assign participants to a group from their rules (gear icon), or with \"#Group\" in the text view.",
+    empty: "No groups yet.",
+    newGroupPlaceholder: "New group name, e.g., Smith family",
+    addGroup: "Add",
+    renameGroup: "Rename group {{name}}",
+    deleteGroup: "Delete group {{name}}",
+    memberCount_one: "{{count}} member",
+    memberCount_other: "{{count}} members",
   },
   links: {
     title: "Links to Share",

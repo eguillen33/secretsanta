@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
-import { GeneratedPairs, generatePairs, generateGenerationHash, normalizeGroup, validateParticipants } from './generatePairs';
+import { GeneratedPairs, generatePairs, generateGenerationHash, isPrevented, validateParticipants } from './generatePairs';
 import { Participant, Rule } from '../types';
 import { parseParticipantsText, ParseSuccess } from './parseParticipants';
 
@@ -103,6 +103,11 @@ describe('generatePairs', () => {
           mustNotRules.forEach(rule => {
             expect(receiver.id).not.toBe(rule.targetParticipantId);
           });
+        });
+
+        // MUST NOT rules work both ways
+        result.pairings.forEach(({giver, receiver}) => {
+          expect(isPrevented(participants[giver.id], participants[receiver.id])).toBe(false);
         });
 
         // No self-assignments unless required by MUST rule
@@ -287,19 +292,14 @@ describe('generatePairs', () => {
 });
 
 describe('group exclusions', () => {
+  const groups = { smith: { id: 'smith', name: 'Smith family' }, jones: { id: 'jones', name: 'Jones' } };
   const people = (spec: Record<string, string | undefined>): Record<string, Participant> =>
-    Object.fromEntries(Object.entries(spec).map(([name, group]) => [name, { id: name, name, group, rules: [] }]));
-
-  it('should normalize groups case-insensitively and trim spaces', () => {
-    expect(normalizeGroup('  Smith Family ')).toBe('smith family');
-    expect(normalizeGroup('   ')).toBeUndefined();
-    expect(normalizeGroup(undefined)).toBeUndefined();
-  });
+    Object.fromEntries(Object.entries(spec).map(([name, groupId]) => [name, { id: name, name, groupId, rules: [] }]));
 
   it('should never pair people from the same group', () => {
     const participants = people({
-      A: 'Smith', B: ' smith ', C: 'SMITH',
-      D: 'Jones', E: 'jones',
+      A: 'smith', B: 'smith', C: 'smith',
+      D: 'jones', E: 'jones',
       F: undefined, G: undefined,
     });
 
@@ -308,59 +308,60 @@ describe('group exclusions', () => {
       expect(result).not.toBeNull();
       for (const { giver, receiver } of result!.pairings) {
         expect(giver.id).not.toBe(receiver.id);
-        const giverGroup = normalizeGroup(participants[giver.id].group);
+        const giverGroup = participants[giver.id].groupId;
         if (giverGroup) {
-          expect(normalizeGroup(participants[receiver.id].group)).not.toBe(giverGroup);
+          expect(participants[receiver.id].groupId).not.toBe(giverGroup);
         }
       }
     }
   });
 
   it('should combine groups with = and ! rules', () => {
-    const participants = people({ A: 'x', B: 'x', C: undefined, D: undefined });
+    const participants = people({ A: 'smith', B: 'smith', C: undefined, D: undefined, E: undefined });
     participants.A.rules = [{ type: 'must', targetParticipantId: 'C' }];
-    participants.C.rules = [{ type: 'mustNot', targetParticipantId: 'A' }];
+    participants.B.rules = [{ type: 'mustNot', targetParticipantId: 'D' }];
 
     for (let t = 0; t < 100; t++) {
       const result = generatePairs(participants);
       expect(result).not.toBeNull();
       const receiverOf = Object.fromEntries(result!.pairings.map(p => [p.giver.id, p.receiver.id]));
       expect(receiverOf.A).toBe('C');
-      expect(['A', 'B']).not.toContain(receiverOf.B);
-      expect(receiverOf.C).not.toBe('A');
+      expect(['A', 'B', 'D']).not.toContain(receiverOf.B);
+      expect(receiverOf.D).not.toBe('B');
     }
   });
 
   it('should allow a group of exactly half the participants', () => {
-    expect(validateParticipants(people({ A: 'x', B: 'x', C: undefined, D: undefined }))).toBeNull();
-    expect(generatePairs(people({ A: 'x', B: 'x', C: undefined, D: undefined }))).not.toBeNull();
+    const participants = people({ A: 'smith', B: 'smith', C: undefined, D: undefined });
+    expect(validateParticipants(participants, groups)).toBeNull();
+    expect(generatePairs(participants)).not.toBeNull();
   });
 
   it('should reject a group holding more than half the participants', () => {
-    const participants = people({ A: 'Smith', B: 'smith', C: undefined });
-    expect(validateParticipants(participants)).toEqual({
+    const participants = people({ A: 'smith', B: 'smith', C: undefined });
+    expect(validateParticipants(participants, groups)).toEqual({
       key: 'errors.groupTooLarge',
-      values: { group: 'Smith', count: '2', total: '3' },
+      values: { group: 'Smith family', count: '2', total: '3' },
     });
     expect(generatePairs(participants)).toBeNull();
   });
 
   it('should reject a = rule inside the same group', () => {
-    const participants = people({ A: 'x', B: 'X ', C: undefined, D: undefined });
+    const participants = people({ A: 'smith', B: 'smith', C: undefined, D: undefined });
     participants.A.rules = [{ type: 'must', targetParticipantId: 'B' }];
-    expect(validateParticipants(participants)).toEqual({
+    expect(validateParticipants(participants, groups)).toEqual({
       key: 'errors.mustRuleInGroup',
       values: { name: 'A', target: 'B' },
     });
   });
 
   it('should name the participant left without valid receivers', () => {
-    const participants = people({ A: 'x', B: 'x', C: undefined, D: undefined });
+    const participants = people({ A: 'smith', B: 'smith', C: undefined, D: undefined });
     participants.A.rules = [
       { type: 'mustNot', targetParticipantId: 'C' },
       { type: 'mustNot', targetParticipantId: 'D' },
     ];
-    expect(validateParticipants(participants)).toEqual({
+    expect(validateParticipants(participants, groups)).toEqual({
       key: 'errors.noValidReceivers',
       values: { name: 'A' },
     });
@@ -375,7 +376,48 @@ describe('group exclusions', () => {
     expect(generateGenerationHash(participants)).toBe(
       JSON.stringify(Object.values(participants).map(p => ({ rules: p.rules, hint: p.hint })))
     );
-    expect(generateGenerationHash(people({ A: 'x', B: undefined })))
+    expect(generateGenerationHash(people({ A: 'smith', B: undefined })))
       .not.toBe(generateGenerationHash(participants));
+  });
+});
+
+describe('mutual "prevent a pairing"', () => {
+  const people = (...names: string[]): Record<string, Participant> =>
+    Object.fromEntries(names.map(name => [name, { id: name, name, rules: [] }]));
+
+  it('should treat a one-way rule saved by older versions as working both ways', () => {
+    const participants = people('A', 'B', 'C', 'D');
+    participants.A.rules = [{ type: 'mustNot', targetParticipantId: 'C' }];
+
+    expect(isPrevented(participants.A, participants.C)).toBe(true);
+    expect(isPrevented(participants.C, participants.A)).toBe(true);
+
+    for (let t = 0; t < 200; t++) {
+      const result = generatePairs(participants);
+      expect(result).not.toBeNull();
+      const receiverOf = Object.fromEntries(result!.pairings.map(p => [p.giver.id, p.receiver.id]));
+      expect(receiverOf.A).not.toBe('C');
+      expect(receiverOf.C).not.toBe('A');
+    }
+  });
+
+  it('should keep the generation hash of one-way rules unchanged', () => {
+    const participants = people('A', 'B', 'C');
+    participants.A.rules = [{ type: 'mustNot', targetParticipantId: 'C' }];
+    expect(generateGenerationHash(participants)).toBe(
+      JSON.stringify(Object.values(participants).map(p => ({ rules: p.rules, hint: p.hint })))
+    );
+  });
+
+  it('should reject a one-way rule that conflicts with a = rule in the other direction', () => {
+    const participants = people('A', 'B', 'C');
+    participants.A.rules = [{ type: 'mustNot', targetParticipantId: 'C' }];
+    participants.C.rules = [{ type: 'must', targetParticipantId: 'A' }];
+
+    expect(validateParticipants(participants)).toEqual({
+      key: 'errors.preventConflictsWithForce',
+      values: { name: 'A', target: 'C' },
+    });
+    expect(generatePairs(participants)).toBeNull();
   });
 });

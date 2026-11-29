@@ -19,6 +19,10 @@ export const fr: Translations = {
     groupTooLarge: "Le groupe « {{group}} » contient {{count}} participants sur {{total}}. Un groupe peut en contenir au plus la moitié.",
     mustRuleInGroup: "{{name}} ne peut pas être forcé·e d'offrir à {{target}} : ils font partie du même groupe",
     hashInName: "Les noms ne peuvent pas contenir « # » : {{name}}",
+    preventConflictsWithForce: "{{name}} et {{target}} ne peuvent pas être à la fois exclus et forcés : l'exclusion s'applique dans les deux sens",
+    groupNameEmpty: "Entrez un nom de groupe",
+    groupNameDuplicate: "Un groupe portant ce nom existe déjà",
+    groupNameInvalid: "Les noms de groupe ne peuvent pas contenir « ! », « = » ou « # »",
     line: "Ligne {{number}}"
   },
   home: {
@@ -65,8 +69,20 @@ export const fr: Translations = {
     hintLabel: 'Suggestions pour le cadeau',
     hintPlaceholder: 'Entrez une indication sur le type de cadeau adapté à ce participant (optionnel)',
     groupLabel: 'Groupe',
-    groupPlaceholder: 'ex. : Famille Martin (optionnel)',
+    noGroup: 'Aucun groupe',
+    noGroupsYet: 'Créez des groupes dans la section Groupes pour en choisir un ici.',
     groupHelp: "Les membres d'un même groupe ne se tirent jamais au sort entre eux.",
+  },
+  groups: {
+    title: "Groupes",
+    help: "Les membres d'un même groupe ne se tirent jamais au sort entre eux. Ajoutez un participant à un groupe depuis ses règles (icône d'engrenage), ou avec « #Groupe » dans la vue texte.",
+    empty: "Aucun groupe pour l'instant.",
+    newGroupPlaceholder: "Nom du nouveau groupe, ex. : Famille Martin",
+    addGroup: "Ajouter",
+    renameGroup: "Renommer le groupe {{name}}",
+    deleteGroup: "Supprimer le groupe {{name}}",
+    memberCount_one: "{{count}} membre",
+    memberCount_other: "{{count}} membres",
   },
   links: {
     title: "Liens à Partager",

@@ -1,9 +1,13 @@
-import { Participant, Rule } from '../types';
+import { Groups, Participant, Rule } from '../types';
 import { checkRules, isSameGroup } from './generatePairs';
+import { createGroup, findGroupByName } from './groups';
 
 export interface ParseSuccess {
   ok: true;
   participants: Record<string, Participant>;
+  groups: Groups;
+  // Groups that didn't exist yet and were created from "#Group"
+  createdGroupIds: string[];
 }
 
 export interface ParseError {
@@ -15,7 +19,10 @@ export interface ParseError {
 
 export type ParseResult = ParseSuccess | ParseError;
 
-export function formatParticipantText(participants: Record<string, Participant>): string {
+export function formatParticipantText(participants: Record<string, Participant>, groups: Groups = {}): string {
+  // "!" works both ways, so each prevented pair is written once
+  const writtenPairs = new Set<string>();
+
   return Object.values(participants).map(participant => {
     const mustRules = participant.rules
       .filter(r => r.type === 'must')
@@ -23,13 +30,19 @@ export function formatParticipantText(participants: Record<string, Participant>)
 
     const mustNotRules = participant.rules
       .filter(r => r.type === 'mustNot')
+      .filter(r => {
+        const pair = [participant.id, r.targetParticipantId].sort().join('\n');
+        if (writtenPairs.has(pair)) return false;
+        writtenPairs.add(pair);
+        return true;
+      })
       .map(r => `!${participants[r.targetParticipantId]?.name ?? ''}`);
 
     const hintPart = participant.hint
       ? [`(${participant.hint})`]
       : [];
 
-    const group = participant.group?.trim();
+    const group = participant.groupId ? groups[participant.groupId]?.name : undefined;
     const groupPart = group
       ? [`#${group}`]
       : [];
@@ -41,7 +54,10 @@ export function formatParticipantText(participants: Record<string, Participant>)
 const PAREN = /[!=(#]/;
 const OPERATORS = ['!', '=', '#'];
 
-export function parseParticipantsText(input: string, existingParticipants?: Record<string, Participant>): ParseResult {
+export function parseParticipantsText(input: string, existingParticipants?: Record<string, Participant>, existingGroups: Groups = {}): ParseResult {
+  let groups = existingGroups;
+  const createdGroupIds: string[] = [];
+
   const lines = input.split('\n').map(line => line.trim());
   const result: Record<string, Participant> = {};
   const nameToId: Record<string, string> = {};
@@ -91,7 +107,7 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
     }
 
     // Pull out "#group" tokens; "!" and "=" rules stay in `extra`
-    const groups: string[] = [];
+    const lineGroups: string[] = [];
     const extra: string[] = [];
     for (let j = 0; j < parts.length; j++) {
       if (parts[j] !== '#') {
@@ -101,12 +117,12 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
 
       const value = parts[j + 1];
       if (value !== undefined && !OPERATORS.includes(value)) {
-        groups.push(value);
+        lineGroups.push(value);
         j++;
       }
     }
 
-    if (groups.length > 1) {
+    if (lineGroups.length > 1) {
       return {
         ok: false,
         line: i + 1,
@@ -119,7 +135,7 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
       line: i + 1,
       name: name.trim(),
       hint: hint?.trim(),
-      group: groups[0],
+      group: lineGroups[0],
       extra
     });
   }
@@ -139,7 +155,15 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
     nameToId[name] = id;
     result[id] = { id, name, hint, rules: [] };
     if (group) {
-      result[id].group = group;
+      // "#Group" picks an existing group by name, or creates it
+      let groupId = findGroupByName(groups, group)?.id;
+      if (!groupId) {
+        const created = createGroup(groups, group);
+        groups = created.groups;
+        groupId = created.group.id;
+        createdGroupIds.push(groupId);
+      }
+      result[id].groupId = groupId;
     }
   }
 
@@ -192,5 +216,28 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
     result[id].rules = rules;
   }
 
-  return { ok: true, participants: result };
+  // Third pass: "!" works both ways, so mirror each one
+  for (const {line, name} of parsedLines) {
+    const participant = result[nameToId[name]];
+
+    for (const rule of participant.rules.filter(r => r.type === 'mustNot')) {
+      const target = result[rule.targetParticipantId];
+      if (target.id === participant.id) continue;
+
+      if (target.rules.some(r => r.type === 'must' && r.targetParticipantId === participant.id)) {
+        return {
+          ok: false,
+          line,
+          key: 'errors.preventConflictsWithForce',
+          values: { name, target: target.name }
+        };
+      }
+
+      if (!target.rules.some(r => r.type === 'mustNot' && r.targetParticipantId === participant.id)) {
+        target.rules.push({ type: 'mustNot', targetParticipantId: participant.id });
+      }
+    }
+  }
+
+  return { ok: true, participants: result, groups, createdGroupIds };
 } 

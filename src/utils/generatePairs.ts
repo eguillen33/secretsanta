@@ -1,4 +1,4 @@
-import { Participant, Rule } from "../types";
+import { Groups, Participant, Rule } from "../types";
 
 export interface ValidationError {
   key: string;
@@ -18,20 +18,19 @@ export function checkRules(rules: Rule[]): string | null {
   return null;
 }
 
-// Groups match case-insensitively and ignore surrounding spaces
-export function normalizeGroup(group?: string): string | undefined {
-  const key = group?.trim().toLowerCase();
-  return key ? key : undefined;
+export function isSameGroup(a: Participant, b: Participant): boolean {
+  return a.groupId !== undefined && a.groupId === b.groupId;
 }
 
-export function isSameGroup(a: Participant, b: Participant): boolean {
-  const groupA = normalizeGroup(a.group);
-  return groupA !== undefined && groupA === normalizeGroup(b.group);
+// "Prevent a pairing" works both ways, even for one-way rules saved by older versions
+export function isPrevented(a: Participant, b: Participant): boolean {
+  return a.rules.some(r => r.type === 'mustNot' && r.targetParticipantId === b.id)
+    || b.rules.some(r => r.type === 'mustNot' && r.targetParticipantId === a.id);
 }
 
 export function generateGenerationHash(participants: Record<string, Participant>): string {
-  // `group` is omitted from the JSON when unset, so hashes of group-less lists don't change
-  return JSON.stringify(Object.values(participants).map(p => ({rules: p.rules, hint: p.hint, group: normalizeGroup(p.group)})));
+  // `groupId` is omitted from the JSON when unset, so hashes of group-less lists don't change
+  return JSON.stringify(Object.values(participants).map(p => ({rules: p.rules, hint: p.hint, groupId: p.groupId})));
 }
 
 export type GeneratedPairs = {
@@ -49,15 +48,23 @@ function buildCandidateReceivers(participants: Record<string, Participant>): Map
   for (const giverId of participantIds) {
     const giver = participants[giverId];
 
-    // Start with all participants except self and same-group members as potential receivers
-    const candidates = new Set(participantIds.filter(id => id !== giverId && !isSameGroup(giver, participants[id])));
+    // Start with all participants except self, same-group members and people preventing a pairing with the giver
+    const candidates = new Set(participantIds.filter(id => {
+      const receiver = participants[id];
+      return id !== giverId
+        && !isSameGroup(giver, receiver)
+        && !receiver.rules.some(r => r.type === 'mustNot' && r.targetParticipantId === giverId);
+    }));
 
     // Handle MUST rules
     const mustRule = giver.rules.find(r => r.type === 'must');
     if (mustRule) {
-      // If there's a MUST rule, this is the only possible receiver
+      // If there's a MUST rule, this is the only possible receiver (unless a mutual MUST NOT forbids it)
+      const allowed = candidates.has(mustRule.targetParticipantId) || mustRule.targetParticipantId === giverId;
       candidates.clear();
-      candidates.add(mustRule.targetParticipantId);
+      if (allowed) {
+        candidates.add(mustRule.targetParticipantId);
+      }
     } else {
       // Remove MUST NOT targets from candidates
       giver.rules
@@ -72,7 +79,7 @@ function buildCandidateReceivers(participants: Record<string, Participant>): Map
 }
 
 // Detects configurations that can never produce valid pairings
-export function validateParticipants(participants: Record<string, Participant>): ValidationError | null {
+export function validateParticipants(participants: Record<string, Participant>, groups: Groups = {}): ValidationError | null {
   const list = Object.values(participants);
 
   for (const participant of list) {
@@ -87,19 +94,18 @@ export function validateParticipants(participants: Record<string, Participant>):
   }
 
   // Each group member needs a receiver outside the group, so a group can hold at most half the participants
-  const groups = new Map<string, Participant[]>();
+  const members = new Map<string, Participant[]>();
   for (const participant of list) {
-    const key = normalizeGroup(participant.group);
-    if (key) {
-      groups.set(key, [...(groups.get(key) ?? []), participant]);
+    if (participant.groupId) {
+      members.set(participant.groupId, [...(members.get(participant.groupId) ?? []), participant]);
     }
   }
 
-  for (const members of groups.values()) {
-    if (members.length * 2 > list.length) {
+  for (const [groupId, groupMembers] of members) {
+    if (groupMembers.length * 2 > list.length) {
       return {
         key: 'errors.groupTooLarge',
-        values: { group: members[0].group!.trim(), count: String(members.length), total: String(list.length) },
+        values: { group: groups[groupId]?.name ?? '', count: String(groupMembers.length), total: String(list.length) },
       };
     }
   }
@@ -109,6 +115,10 @@ export function validateParticipants(participants: Record<string, Participant>):
     const target = mustRule && participants[mustRule.targetParticipantId];
     if (target && isSameGroup(participant, target)) {
       return { key: 'errors.mustRuleInGroup', values: { name: participant.name, target: target.name } };
+    }
+
+    if (target && target.rules.some(r => r.type === 'mustNot' && r.targetParticipantId === participant.id)) {
+      return { key: 'errors.preventConflictsWithForce', values: { name: target.name, target: participant.name } };
     }
   }
 
