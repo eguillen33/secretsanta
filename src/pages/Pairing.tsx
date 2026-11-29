@@ -10,6 +10,7 @@ import { ArrowLeft, Info } from '@phosphor-icons/react';
 import { motion } from 'framer-motion';
 import CryptoJS from 'crypto-js';
 import { Layout } from "../components/Layout";
+import { CreditsFooter } from "../components/CreditsFooter";
 import { ReceiverData } from "../types";
 
 async function loadPairing(searchParams: URLSearchParams): Promise<[string, ReceiverData]> {
@@ -66,8 +67,11 @@ export function Pairing() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-red-700 flex items-center justify-center">
-        <div className="text-xl text-white">{error}</div>
+      <div className="min-h-screen bg-red-700 flex flex-col">
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-xl text-white">{error}</div>
+        </div>
+        <CreditsFooter className="text-white/70"/>
       </div>
     );
   }

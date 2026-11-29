@@ -122,10 +122,7 @@ export function Home() {
   const menuItems = [
     <div className="flex flex-col space-y-2 lg:flex-row lg:space-y-0 lg:space-x-2">
       <MenuItem key={`vanity`} icon={<Star className={`text-orange-500`} weight={`fill`}/>}>
-        <span className="block">{t(`home.vanity`)}</span>
-        <a className="block text-xs text-blue-700 underline" href="https://github.com/arcanis/secretsanta" target="_blank">
-          {t(`home.basedOn`)}
-        </a>
+        {t(`home.vanity`)}
       </MenuItem>
       <MenuItem key={`profile`} to="https://github.com/eguillen33" icon={<Heart className={`text-red-700`} weight={`fill`}/>}>
         {t(`home.profile`)}
