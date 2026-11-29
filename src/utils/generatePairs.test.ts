@@ -421,3 +421,96 @@ describe('mutual "prevent a pairing"', () => {
     expect(generatePairs(participants)).toBeNull();
   });
 });
+
+describe('rule interactions', () => {
+  const groups = { smith: { id: 'smith', name: 'Smith' }, jones: { id: 'jones', name: 'Jones' } };
+  const people = (spec: Record<string, string | undefined>): Record<string, Participant> =>
+    Object.fromEntries(Object.entries(spec).map(([name, groupId]) => [name, { id: name, name, groupId, rules: [] }]));
+
+  it('should reject a force within the same group', () => {
+    const participants = people({ A: 'smith', B: 'smith', C: undefined, D: undefined });
+    participants.A.rules = [{ type: 'must', targetParticipantId: 'B' }];
+
+    expect(validateParticipants(participants, groups)).toEqual({
+      key: 'errors.mustRuleInGroup',
+      values: { name: 'A', target: 'B' },
+    });
+    expect(generatePairs(participants)).toBeNull();
+  });
+
+  it('should allow a force across groups while groups still apply to everyone else', () => {
+    const participants = people({ A: 'smith', B: 'smith', C: 'smith', D: 'jones', E: 'jones', F: 'jones' });
+    participants.A.rules = [{ type: 'must', targetParticipantId: 'D' }];
+
+    expect(validateParticipants(participants, groups)).toBeNull();
+
+    for (let t = 0; t < 200; t++) {
+      const result = generatePairs(participants);
+      expect(result).not.toBeNull();
+
+      for (const { giver, receiver } of result!.pairings) {
+        if (giver.id === 'A') {
+          expect(receiver.id).toBe('D');
+        }
+        expect(participants[receiver.id].groupId).not.toBe(participants[giver.id].groupId);
+      }
+    }
+  });
+
+  it('should reject a force and a prevent on the same pair, in either direction', () => {
+    const sameDirection = people({ A: undefined, B: undefined, C: undefined });
+    sameDirection.A.rules = [
+      { type: 'must', targetParticipantId: 'C' },
+      { type: 'mustNot', targetParticipantId: 'C' },
+    ];
+    expect(validateParticipants(sameDirection)).toEqual({
+      key: 'errors.conflictingRules',
+      values: { name: 'A' },
+    });
+    expect(generatePairs(sameDirection)).toBeNull();
+
+    const oppositeDirection = people({ A: undefined, B: undefined, C: undefined });
+    oppositeDirection.A.rules = [{ type: 'must', targetParticipantId: 'C' }];
+    oppositeDirection.C.rules = [{ type: 'mustNot', targetParticipantId: 'A' }];
+    expect(validateParticipants(oppositeDirection)?.key).toBe('errors.preventConflictsWithForce');
+    expect(generatePairs(oppositeDirection)).toBeNull();
+  });
+
+  it('should reject two people forced to give to the same receiver', () => {
+    const participants = people({ A: undefined, B: undefined, C: undefined, D: undefined });
+    participants.A.rules = [{ type: 'must', targetParticipantId: 'C' }];
+    participants.B.rules = [{ type: 'must', targetParticipantId: 'C' }];
+
+    expect(validateParticipants(participants)?.key).toBe('errors.noValidReceivers');
+    expect(generatePairs(participants)).toBeNull();
+  });
+
+  it('should name the person whose only options are taken by forced pairs', () => {
+    // C can't give to A (prevent) or to B and D (both forced to others' gifts)
+    const participants = people({ A: undefined, B: undefined, C: undefined, D: undefined });
+    participants.A.rules = [{ type: 'must', targetParticipantId: 'B' }];
+    participants.B.rules = [{ type: 'must', targetParticipantId: 'D' }];
+    participants.C.rules = [{ type: 'mustNot', targetParticipantId: 'A' }];
+
+    expect(validateParticipants(participants)).toEqual({
+      key: 'errors.noValidReceivers',
+      values: { name: 'C' },
+    });
+    expect(generatePairs(participants)).toBeNull();
+  });
+
+  it('should apply prevent rules both ways, whichever side stores them', () => {
+    for (const [holder, other] of [['D', 'E'], ['E', 'D']]) {
+      const participants = people({ A: undefined, B: undefined, C: undefined, D: undefined, E: undefined });
+      participants[holder].rules = [{ type: 'mustNot', targetParticipantId: other }];
+
+      for (let t = 0; t < 100; t++) {
+        const result = generatePairs(participants);
+        expect(result).not.toBeNull();
+        const receiverOf = Object.fromEntries(result!.pairings.map(p => [p.giver.id, p.receiver.id]));
+        expect(receiverOf.D).not.toBe('E');
+        expect(receiverOf.E).not.toBe('D');
+      }
+    }
+  });
+});
