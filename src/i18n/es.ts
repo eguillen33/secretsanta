@@ -29,7 +29,6 @@ export const es: Translations = {
   },
   home: {
     vanity: "Adaptado por Ed Guillen en el invierno de 2026 para la Navidad de Cervantes",
-    basedOn: "Basado en el original de Maël",
     profile: "Ed en GitHub",
     title: "Organizador de Amigo Secreto",
     explanation: [
@@ -104,6 +103,9 @@ export const es: Translations = {
     copySecretLink: "Copiar enlace secreto",
     linkCopied: "¡Copiado al portapapeles!",
     for: "para"
+  },
+  footer: {
+    credits: "Basado en <repoLink>Secret Santa</repoLink> de Maël Nison (Licencia MIT)",
   },
   settings: {
     title: "Configuración",

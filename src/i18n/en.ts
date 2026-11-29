@@ -25,7 +25,6 @@ export const en = {
   },
   home: {
     vanity: "Forked by Ed Guillen in winter of 2026 for Cervantes Christmas",
-    basedOn: "Based on Maël's original",
     profile: "Ed on GitHub",
     title: "Secret Santa Planner",
     explanation: [
@@ -100,6 +99,9 @@ export const en = {
     copySecretLink: "Copy Secret Link",
     linkCopied: "Added to clipboard!",
     for: "for"
+  },
+  footer: {
+    credits: "Based on <repoLink>Secret Santa</repoLink> by Maël Nison (MIT License)",
   },
   settings: {
     title: "Settings",

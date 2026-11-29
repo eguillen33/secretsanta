@@ -11,7 +11,7 @@ test('the page is titled for Cervantes Christmas', async ({ page }) => {
 
 test('the footer credits the fork and links to the original', async ({ page }) => {
   await expect(page.getByText('Forked by Ed Guillen in winter of 2026 for Cervantes Christmas')).toBeVisible();
-  await expect(page.getByRole('link', { name: "Based on Maël's original" })).toHaveAttribute('href', 'https://github.com/arcanis/secretsanta');
+  await expect(page.getByText("Based on Maël's original")).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Ed on GitHub' })).toHaveAttribute('href', 'https://github.com/eguillen33');
   await expect(page.getByText('Français')).toHaveCount(0);
 });
@@ -42,4 +42,31 @@ test('Español switches the UI to Spanish', async ({ page }) => {
   // And back to English
   await page.getByText('English', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Secret Santa Planner' })).toBeVisible();
+});
+
+test.describe('credits footer', () => {
+  const expectCredits = async (page: import('@playwright/test').Page, text: string) => {
+    const footer = page.getByRole('contentinfo');
+    await expect(footer).toHaveText(text);
+    await expect(footer.getByRole('link', { name: 'Secret Santa' })).toHaveAttribute('href', 'https://github.com/arcanis/secretsanta');
+  };
+
+  test('shows on the home page, in English and Spanish', async ({ page }) => {
+    await expectCredits(page, 'Based on Secret Santa by Maël Nison (MIT License)');
+
+    await page.getByText('Español', { exact: true }).click();
+    await expectCredits(page, 'Basado en Secret Santa de Maël Nison (Licencia MIT)');
+  });
+
+  test('shows on a result page', async ({ page }) => {
+    await page.getByRole('link', { name: 'Example link' }).click();
+    await expect(page.getByRole('heading', { name: 'Your Secret Santa Assignment' })).toBeVisible();
+    await expectCredits(page, 'Based on Secret Santa by Maël Nison (MIT License)');
+  });
+
+  test('shows on the invalid link page', async ({ page }) => {
+    await page.goto('./pairing?from=Alice&to=not-a-real-link');
+    await expect(page.getByText('Failed to decrypt the message. The link might be invalid.')).toBeVisible();
+    await expectCredits(page, 'Based on Secret Santa by Maël Nison (MIT License)');
+  });
 });
