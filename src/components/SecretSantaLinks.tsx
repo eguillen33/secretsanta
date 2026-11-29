@@ -2,7 +2,8 @@ import React from "react";
 import { DownloadSimple } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { CopyButton } from "./CopyButton";
-import { generateAssignmentLink, generateCSV } from "../utils/links";
+import { generateAssignmentLink } from "../utils/links";
+import { generateAssignmentsCSV } from "../utils/csv";
 import { Participant } from "../types";
 import { GeneratedPairs, generateGenerationHash } from "../utils/generatePairs";
 
@@ -29,9 +30,13 @@ export function SecretSantaLinks({ assignments, instructions, participants, onGe
     return a[0].localeCompare(b[0]);
   });
 
-  const handleExportCSV = () => {
-    const csvContent = generateCSV(adjustedPairings.map(([giver, receiver]) => [giver, receiver]));
-    const blob = new Blob([csvContent], { type: 'text/csv' });
+  const handleExportCSV = async () => {
+    const rows = await Promise.all(adjustedPairings.map(async ([giver, receiver, hint]) => ({
+      giver,
+      receiver,
+      link: await generateAssignmentLink(giver, receiver, hint, instructions),
+    })));
+    const blob = new Blob([generateAssignmentsCSV(rows)], { type: 'text/csv;charset=utf-8' });
     const url = window.URL.createObjectURL(blob);
 
     const a = document.createElement('a');
