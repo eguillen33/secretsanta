@@ -1,6 +1,6 @@
 # Cervantes Christmas Secret Santa
 
-A Secret Santa organizer for the Cervantes family Christmas gift exchange. It runs entirely in the browser.
+A Secret Santa organizer with groups, rules and shareable links. It runs entirely in the browser.
 
 🎄 **Live:** [eguillen33.github.io/secretsanta](https://eguillen33.github.io/secretsanta/)
 
