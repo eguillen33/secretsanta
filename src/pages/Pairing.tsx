@@ -12,6 +12,7 @@ import CryptoJS from 'crypto-js';
 import { Layout } from "../components/Layout";
 import { CreditsFooter } from "../components/CreditsFooter";
 import { ReceiverData } from "../types";
+import { LinkifiedText } from "../components/LinkifiedText";
 
 async function loadPairing(searchParams: URLSearchParams): Promise<[string, ReceiverData]> {
   // Legacy pairings, not generated anymore; remove after 2025-01-01
@@ -114,7 +115,7 @@ export function Pairing() {
                   </div>
                   <div className="space-y-2">
                     {assignment[1].hint && <p>{assignment[1].hint}</p>}
-                    {instructions && <p>{instructions}</p>}
+                    {instructions && <p><LinkifiedText text={instructions}/></p>}
                   </div>
                 </div>
               )}

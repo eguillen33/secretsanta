@@ -21,10 +21,3 @@ export async function generateAssignmentLink(giver: string, receiver: string, re
 
   return `${baseUrl}/pairing?${params.toString()}`;
 }
-
-export function generateCSV(assignments: [string, string][]) {
-  const csvContent = assignments
-    .map(([giver, receiver]) => `${giver}\t${receiver}`)
-    .join('\n');
-  return `Giver\tReceiver\n${csvContent}`;
-} 
