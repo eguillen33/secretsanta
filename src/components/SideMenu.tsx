@@ -19,7 +19,8 @@ export function MenuItem({icon, to, onClick, children}: {icon: React.ReactNode, 
     </div>
   );
 
-  const className = `flex bg-white/60 hover:bg-white transition-colors rounded shadow px-2 py-1 cursor-pointer items-baseline`;
+  const interactive = to || onClick ? `cursor-pointer` : ``;
+  const className = `flex bg-white/60 hover:bg-white transition-colors rounded shadow px-2 py-1 items-baseline ${interactive}`;
 
   const render = to
     ? to.startsWith(`https://`)
