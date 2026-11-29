@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { X, Plus, Link, LinkBreak } from "@phosphor-icons/react";
-import { Participant, Rule } from '../types';
+import { Groups, Participant, Rule } from '../types';
 import { useTranslation } from 'react-i18next';
 import { produce } from "immer";
 
@@ -9,6 +9,7 @@ interface RulesModalProps {
   onClose: () => void;
   participantId: string;
   participants: Record<string, Participant>;
+  groups: Groups;
   onChangeParticipants: (newParticipants: Record<string, Participant>) => void;
 }
 
@@ -17,12 +18,31 @@ export function RulesModal({
   onClose,
   participantId,
   participants,
+  groups,
   onChangeParticipants,
 }: RulesModalProps) {
   const { t } = useTranslation();
   const participant = participants[participantId];
-  const [localRules, setLocalRules] = useState<Rule[]>(participant.rules);
+
+  // "Prevent a pairing" works both ways, so also show the ones other people set against this participant
+  const [mirroredIds] = useState(() => new Set(
+    Object.values(participants)
+      .filter(p => p.id !== participantId
+        && p.rules.some(r => r.type === 'mustNot' && r.targetParticipantId === participantId)
+        && !participant.rules.some(r => r.type === 'mustNot' && r.targetParticipantId === p.id))
+      .map(p => p.id)
+  ));
+  const [initialRules] = useState<Rule[]>(() => [
+    ...participant.rules,
+    ...[...mirroredIds].map(id => ({ type: 'mustNot' as const, targetParticipantId: id })),
+  ]);
+
+  const [localRules, setLocalRules] = useState<Rule[]>(initialRules);
   const [localHint, setLocalHint] = useState<string>(participant.hint || '');
+  const [localGroupId, setLocalGroupId] = useState<string>(
+    participant.groupId && groups[participant.groupId] ? participant.groupId : ''
+  );
+  const [saveError, setSaveError] = useState<{ key: string; values: Record<string, string> } | null>(null);
 
   // Add escape key handler
   useEffect(() => {
@@ -45,19 +65,47 @@ export function RulesModal({
   };
 
   const updateRule = (index: number, targetParticipantId: string) => {
-    const newRules = [...localRules];
-    newRules[index].targetParticipantId = targetParticipantId;
-    setLocalRules(newRules);
+    setLocalRules(localRules.map((rule, i) => i === index ? { ...rule, targetParticipantId } : rule));
+    setSaveError(null);
   };
 
   const removeRule = (index: number) => {
     setLocalRules(localRules.filter((_, i) => i !== index));
+    setSaveError(null);
   };
 
+  const mustNotTargets = (rules: Rule[]) => new Set(
+    rules.filter(r => r.type === 'mustNot' && r.targetParticipantId).map(r => r.targetParticipantId)
+  );
+
   const handleSave = () => {
+    const before = mustNotTargets(initialRules);
+    const after = mustNotTargets(localRules);
+    const added = [...after].filter(id => !before.has(id));
+    const removed = [...before].filter(id => !after.has(id));
+
+    // Preventing A and C conflicts with C being forced to give to A
+    const conflict = added.find(id => participants[id].rules.some(r => r.type === 'must' && r.targetParticipantId === participantId));
+    if (conflict) {
+      setSaveError({ key: 'errors.preventConflictsWithForce', values: { name: participant.name, target: participants[conflict].name } });
+      return;
+    }
+
     onChangeParticipants(produce(participants, draft => {
-      draft[participantId].rules = localRules;
+      // Rules shown only because the other person set them stay stored on that person
+      draft[participantId].rules = localRules.filter(r => !(r.type === 'mustNot' && mirroredIds.has(r.targetParticipantId)));
       draft[participantId].hint = localHint || undefined;
+      draft[participantId].groupId = localGroupId || undefined;
+
+      for (const id of added) {
+        if (!draft[id].rules.some(r => r.type === 'mustNot' && r.targetParticipantId === participantId)) {
+          draft[id].rules.push({ type: 'mustNot', targetParticipantId: participantId });
+        }
+      }
+
+      for (const id of removed) {
+        draft[id].rules = draft[id].rules.filter(r => !(r.type === 'mustNot' && r.targetParticipantId === participantId));
+      }
     }));
     onClose();
   };
@@ -87,7 +135,28 @@ export function RulesModal({
             className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
-        
+
+        <div className="mb-6">
+          <label htmlFor="participant-group" className="block text-sm font-medium text-gray-700 mb-2">
+            {t('rules.groupLabel')}
+          </label>
+          <select
+            id="participant-group"
+            value={localGroupId}
+            onChange={(e) => setLocalGroupId(e.target.value)}
+            disabled={Object.keys(groups).length === 0}
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+          >
+            <option value="">{t('rules.noGroup')}</option>
+            {Object.values(groups).map(group => (
+              <option key={group.id} value={group.id}>{group.name}</option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-gray-500">
+            {Object.keys(groups).length === 0 ? t('rules.noGroupsYet') : t('rules.groupHelp')}
+          </p>
+        </div>
+
         <div className="space-y-4 mb-6">
           {localRules.map((rule, index) => (
             <div key={index} className="flex gap-2 items-center">
@@ -145,6 +214,12 @@ export function RulesModal({
             {t('rules.addMustNotRule')}
           </button>
         </div>
+
+        {saveError && (
+          <div className="bg-red-100 text-red-700 text-sm p-2 rounded mb-4">
+            {t(saveError.key as any, saveError.values)}
+          </div>
+        )}
 
         <div className="flex justify-end gap-2">
           <button

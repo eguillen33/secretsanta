@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { RulesModal } from '../components/RulesModal';
-import { GeneratedPairs, generatePairs } from '../utils/generatePairs';
+import { GeneratedPairs, generatePairs, validateParticipants } from '../utils/generatePairs';
 import { Accordion } from '../components/Accordion';
 import { AccordionContainer } from '../components/AccordionContainer';
 import { ParticipantsList } from '../components/ParticipantsList';
 import { ParticipantsTextView } from '../components/ParticipantsTextView';
 import { SecretSantaLinks } from '../components/SecretSantaLinks';
-import { Participant, Rule } from '../types';
+import { GroupsEditor } from '../components/GroupsEditor';
+import { Groups, Participant, Rule } from '../types';
 import { Link } from 'react-router-dom';
 import { PostCard } from '../components/PostCard';
 import { Trans, useTranslation } from 'react-i18next';
@@ -82,20 +83,34 @@ export function Home() {
   const [isTextView, setIsTextView] = useState(false);
 
   const [participants, setParticipants] = useLocalStorage<Record<string, Participant>>('secretSantaParticipants', {}, migrateParticipants);
+  const [groups, setGroups] = useLocalStorage<Groups>('secretSantaGroups', {});
   const [assignments, setAssignments] = useLocalStorage<GeneratedPairs | null>('secretSantaAssignments', null, migrateAssignments);
   const [instructions, setInstructions] = useLocalStorage<string>('secretSantaInstructions', '');
 
   const [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(null);
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false);
-  const [openSection, setOpenSection] = useState<'participants' | 'links' | 'settings'>('participants');
+  const [openSection, setOpenSection] = useState<'participants' | 'groups' | 'links' | 'settings'>('participants');
+
+  const setParticipantsAndGroups = (newParticipants: Record<string, Participant>, newGroups: Groups) => {
+    setParticipants(newParticipants);
+    setGroups(newGroups);
+  };
 
   const handleGeneratePairs = () => {
+    if (Object.keys(participants).length < 2) {
+      alert(t('errors.needMoreParticipants'));
+      return;
+    }
+
+    const validationError = validateParticipants(participants, groups);
+    if (validationError) {
+      alert(t(validationError.key as any, validationError.values));
+      return;
+    }
+
     const assignments = generatePairs(participants);
     if (assignments === null) {
-      alert(Object.keys(participants).length < 2 
-        ? t('errors.needMoreParticipants')
-        : t('errors.invalidPairs')
-      );
+      alert(t('errors.invalidPairs'));
       return;
     }
 
@@ -161,7 +176,8 @@ export function Home() {
               {isTextView ? (
                 <ParticipantsTextView
                   participants={participants}
-                  onChangeParticipants={setParticipants}
+                  groups={groups}
+                  onChangeParticipantsAndGroups={setParticipantsAndGroups}
                   onGeneratePairs={handleGeneratePairs}
                 />
               ) : (
@@ -175,6 +191,19 @@ export function Home() {
                   onGeneratePairs={handleGeneratePairs}
                 />
               )}
+            </Accordion>
+
+            <Accordion
+              title={t('groups.title')}
+              isOpen={openSection === 'groups'}
+              onToggle={() => setOpenSection('groups')}
+            >
+              <GroupsEditor
+                groups={groups}
+                participants={participants}
+                onChangeGroups={setGroups}
+                onChangeParticipantsAndGroups={setParticipantsAndGroups}
+              />
             </Accordion>
 
             <Accordion
@@ -211,6 +240,7 @@ export function Home() {
         isOpen={isRulesModalOpen}
         onClose={() => setIsRulesModalOpen(false)}
         participants={participants}
+        groups={groups}
         participantId={selectedParticipantId}
         onChangeParticipants={setParticipants}
       />

@@ -1,28 +1,40 @@
-import { Participant } from '../types';
-import { useState } from 'react';
+import { Groups, Participant } from '../types';
+import { useRef, useState } from 'react';
 import { parseParticipantsText, ParseError, formatParticipantText } from '../utils/parseParticipants';
 import { ArrowsClockwise } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 
 interface ParticipantsTextViewProps {
   participants: Record<string, Participant>;
-  onChangeParticipants: (newParticipants: Record<string, Participant>) => void;
+  groups: Groups;
+  onChangeParticipantsAndGroups: (newParticipants: Record<string, Participant>, newGroups: Groups) => void;
   onGeneratePairs: () => void;
 }
 
-export function ParticipantsTextView({ participants, onChangeParticipants, onGeneratePairs }: ParticipantsTextViewProps) {
+export function ParticipantsTextView({ participants, groups, onChangeParticipantsAndGroups, onGeneratePairs }: ParticipantsTextViewProps) {
   const { t } = useTranslation();
 
-  const [text, setText] = useState(() => formatParticipantText(participants));
+  const [text, setText] = useState(() => formatParticipantText(participants, groups));
   const [error, setError] = useState<ParseError | null>(null);
+
+  // Groups created from "#Group" while typing. Each keystroke re-parses, so typing "#Smith"
+  // would otherwise leave "S", "Sm"... behind; these are dropped once nobody uses them.
+  const autoCreatedGroupIds = useRef(new Set<string>());
 
   const handleChange = (newText: string) => {
     setText(newText);
     
-    const result = parseParticipantsText(newText, participants);
+    const result = parseParticipantsText(newText, participants, groups);
     if (result.ok) {
       setError(null);
-      onChangeParticipants(result.participants);
+
+      result.createdGroupIds.forEach(id => autoCreatedGroupIds.current.add(id));
+      const usedGroupIds = new Set(Object.values(result.participants).map(p => p.groupId));
+      const keptGroups = Object.fromEntries(
+        Object.entries(result.groups).filter(([id]) => usedGroupIds.has(id) || !autoCreatedGroupIds.current.has(id))
+      );
+
+      onChangeParticipantsAndGroups(result.participants, keptGroups);
     } else {
       setError(result);
     }
