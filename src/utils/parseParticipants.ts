@@ -1,5 +1,5 @@
 import { Participant, Rule } from '../types';
-import { checkRules } from './generatePairs';
+import { checkRules, isSameGroup } from './generatePairs';
 
 export interface ParseSuccess {
   ok: true;
@@ -29,11 +29,17 @@ export function formatParticipantText(participants: Record<string, Participant>)
       ? [`(${participant.hint})`]
       : [];
 
-    return `${[participant.name, ...hintPart, ...mustRules, ...mustNotRules].join(' ')}\n`;
+    const group = participant.group?.trim();
+    const groupPart = group
+      ? [`#${group}`]
+      : [];
+
+    return `${[participant.name, ...hintPart, ...groupPart, ...mustRules, ...mustNotRules].join(' ')}\n`;
   }).join('');
 }
 
-const PAREN = /[!=(]/;
+const PAREN = /[!=(#]/;
+const OPERATORS = ['!', '=', '#'];
 
 export function parseParticipantsText(input: string, existingParticipants?: Record<string, Participant>): ParseResult {
   const lines = input.split('\n').map(line => line.trim());
@@ -44,6 +50,7 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
     line: number,
     name: string,
     hint?: string,
+    group?: string,
     extra: string[],
   }[] = [];
 
@@ -75,23 +82,50 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
     const remainingPart = line.slice(splitIndex);
     const parts = remainingPart
       .trim()
-      .split(/([!=])/)
-      .map(part => part.trim());
+      .split(/([!=#])/)
+      .map(part => part.trim())
+      .filter(Boolean);
 
     if (!name) {
       return { ok: false, line: i + 1, key: 'errors.emptyName' };
     }
 
-    parsedLines.push({ 
-      line: i + 1, 
-      name: name.trim(), 
+    // Pull out "#group" tokens; "!" and "=" rules stay in `extra`
+    const groups: string[] = [];
+    const extra: string[] = [];
+    for (let j = 0; j < parts.length; j++) {
+      if (parts[j] !== '#') {
+        extra.push(parts[j]);
+        continue;
+      }
+
+      const value = parts[j + 1];
+      if (value !== undefined && !OPERATORS.includes(value)) {
+        groups.push(value);
+        j++;
+      }
+    }
+
+    if (groups.length > 1) {
+      return {
+        ok: false,
+        line: i + 1,
+        key: 'errors.multipleGroups',
+        values: { name: name.trim() }
+      };
+    }
+
+    parsedLines.push({
+      line: i + 1,
+      name: name.trim(),
       hint: hint?.trim(),
-      extra: parts.filter(Boolean)
+      group: groups[0],
+      extra
     });
   }
 
   // First pass: create participants and build name-to-id mapping
-  for (const {line, name, hint} of parsedLines) {
+  for (const {line, name, hint, group} of parsedLines) {
     if (nameToId[name]) {
       return { 
         ok: false, 
@@ -104,6 +138,9 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
     const id = existingParticipants?.[name]?.id ?? crypto.randomUUID();
     nameToId[name] = id;
     result[id] = { id, name, hint, rules: [] };
+    if (group) {
+      result[id].group = group;
+    }
   }
 
   // Second pass: process rules
@@ -135,10 +172,20 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
 
     const validationError = checkRules(rules);
     if (validationError) {
-      return { 
-        ok: false, 
+      return {
+        ok: false,
         line,
-        key: validationError 
+        key: validationError
+      };
+    }
+
+    const mustRule = rules.find(r => r.type === 'must');
+    if (mustRule && isSameGroup(result[id], result[mustRule.targetParticipantId])) {
+      return {
+        ok: false,
+        line,
+        key: 'errors.mustRuleInGroup',
+        values: { name, target: result[mustRule.targetParticipantId].name }
       };
     }
 

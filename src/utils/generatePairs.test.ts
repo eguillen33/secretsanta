@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
-import { GeneratedPairs, generatePairs } from './generatePairs';
+import { GeneratedPairs, generatePairs, generateGenerationHash, normalizeGroup, validateParticipants } from './generatePairs';
 import { Participant, Rule } from '../types';
 import { parseParticipantsText, ParseSuccess } from './parseParticipants';
 
@@ -284,4 +284,98 @@ describe('generatePairs', () => {
       }
     }
   });
-}); 
+});
+
+describe('group exclusions', () => {
+  const people = (spec: Record<string, string | undefined>): Record<string, Participant> =>
+    Object.fromEntries(Object.entries(spec).map(([name, group]) => [name, { id: name, name, group, rules: [] }]));
+
+  it('should normalize groups case-insensitively and trim spaces', () => {
+    expect(normalizeGroup('  Smith Family ')).toBe('smith family');
+    expect(normalizeGroup('   ')).toBeUndefined();
+    expect(normalizeGroup(undefined)).toBeUndefined();
+  });
+
+  it('should never pair people from the same group', () => {
+    const participants = people({
+      A: 'Smith', B: ' smith ', C: 'SMITH',
+      D: 'Jones', E: 'jones',
+      F: undefined, G: undefined,
+    });
+
+    for (let t = 0; t < 200; t++) {
+      const result = generatePairs(participants);
+      expect(result).not.toBeNull();
+      for (const { giver, receiver } of result!.pairings) {
+        expect(giver.id).not.toBe(receiver.id);
+        const giverGroup = normalizeGroup(participants[giver.id].group);
+        if (giverGroup) {
+          expect(normalizeGroup(participants[receiver.id].group)).not.toBe(giverGroup);
+        }
+      }
+    }
+  });
+
+  it('should combine groups with = and ! rules', () => {
+    const participants = people({ A: 'x', B: 'x', C: undefined, D: undefined });
+    participants.A.rules = [{ type: 'must', targetParticipantId: 'C' }];
+    participants.C.rules = [{ type: 'mustNot', targetParticipantId: 'A' }];
+
+    for (let t = 0; t < 100; t++) {
+      const result = generatePairs(participants);
+      expect(result).not.toBeNull();
+      const receiverOf = Object.fromEntries(result!.pairings.map(p => [p.giver.id, p.receiver.id]));
+      expect(receiverOf.A).toBe('C');
+      expect(['A', 'B']).not.toContain(receiverOf.B);
+      expect(receiverOf.C).not.toBe('A');
+    }
+  });
+
+  it('should allow a group of exactly half the participants', () => {
+    expect(validateParticipants(people({ A: 'x', B: 'x', C: undefined, D: undefined }))).toBeNull();
+    expect(generatePairs(people({ A: 'x', B: 'x', C: undefined, D: undefined }))).not.toBeNull();
+  });
+
+  it('should reject a group holding more than half the participants', () => {
+    const participants = people({ A: 'Smith', B: 'smith', C: undefined });
+    expect(validateParticipants(participants)).toEqual({
+      key: 'errors.groupTooLarge',
+      values: { group: 'Smith', count: '2', total: '3' },
+    });
+    expect(generatePairs(participants)).toBeNull();
+  });
+
+  it('should reject a = rule inside the same group', () => {
+    const participants = people({ A: 'x', B: 'X ', C: undefined, D: undefined });
+    participants.A.rules = [{ type: 'must', targetParticipantId: 'B' }];
+    expect(validateParticipants(participants)).toEqual({
+      key: 'errors.mustRuleInGroup',
+      values: { name: 'A', target: 'B' },
+    });
+  });
+
+  it('should name the participant left without valid receivers', () => {
+    const participants = people({ A: 'x', B: 'x', C: undefined, D: undefined });
+    participants.A.rules = [
+      { type: 'mustNot', targetParticipantId: 'C' },
+      { type: 'mustNot', targetParticipantId: 'D' },
+    ];
+    expect(validateParticipants(participants)).toEqual({
+      key: 'errors.noValidReceivers',
+      values: { name: 'A' },
+    });
+  });
+
+  it('should reject "#" in names', () => {
+    expect(validateParticipants(people({ 'A#1': undefined, B: undefined }))?.key).toBe('errors.hashInName');
+  });
+
+  it('should keep the generation hash unchanged for participants without a group', () => {
+    const participants = people({ A: undefined, B: undefined });
+    expect(generateGenerationHash(participants)).toBe(
+      JSON.stringify(Object.values(participants).map(p => ({ rules: p.rules, hint: p.hint })))
+    );
+    expect(generateGenerationHash(people({ A: 'x', B: undefined })))
+      .not.toBe(generateGenerationHash(participants));
+  });
+});

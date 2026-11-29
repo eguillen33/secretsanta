@@ -7,6 +7,8 @@ export interface Participant {
   id: string;
   name: string;
   hint?: string;
+  // People sharing a group (case-insensitive, trimmed) never draw each other
+  group?: string;
   rules: Rule[];
 }
 

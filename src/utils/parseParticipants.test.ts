@@ -136,6 +136,67 @@ describe('parseParticipantsText', () => {
     const alice = Object.values(result.participants).find(p => p.name === 'Alice');
     expect(alice?.id).toBe('existing-alice-id');
   });
+  it('should parse a group after the hint and before rules', () => {
+    const input = `
+      Alice (likes cats) #Smith family !Carl
+      Bob #  smith FAMILY
+      Carl
+    `;
+
+    const result = parseParticipantsText(input);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const participants = Object.values(result.participants);
+    const alice = participants.find(p => p.name === 'Alice');
+    const bob = participants.find(p => p.name === 'Bob');
+    const carl = participants.find(p => p.name === 'Carl');
+
+    expect(alice?.hint).toBe('likes cats');
+    expect(alice?.group).toBe('Smith family');
+    expect(alice?.rules).toEqual([{ type: 'mustNot', targetParticipantId: carl?.id }]);
+    expect(bob?.group).toBe('smith FAMILY');
+    expect(carl?.group).toBeUndefined();
+  });
+
+  it('should end the name at "#"', () => {
+    const result = parseParticipantsText('Alice#Smith\nBob');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const alice = Object.values(result.participants).find(p => p.name === 'Alice');
+    expect(alice?.group).toBe('Smith');
+  });
+
+  it('should ignore an empty group', () => {
+    const result = parseParticipantsText('Alice # !Bob\nBob');
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const alice = Object.values(result.participants).find(p => p.name === 'Alice');
+    expect(alice?.group).toBeUndefined();
+    expect(alice?.rules).toHaveLength(1);
+  });
+
+  it('should reject someone in two groups', () => {
+    const result = parseParticipantsText('Alice\nBob #Smith #Jones');
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+
+    expect(result.line).toBe(2);
+    expect(result.key).toBe('errors.multipleGroups');
+    expect(result.values?.name).toBe('Bob');
+  });
+
+  it('should reject a "=" rule inside the same group', () => {
+    const result = parseParticipantsText('Alice #Smith =Bob\nBob # smith\nCarl\nDana');
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+
+    expect(result.line).toBe(1);
+    expect(result.key).toBe('errors.mustRuleInGroup');
+    expect(result.values).toEqual({ name: 'Alice', target: 'Bob' });
+  });
 });
 
 describe('formatParticipantText', () => {
@@ -169,4 +230,19 @@ describe('formatParticipantText', () => {
       'Charlie\n'
     );
   });
-}); 
+
+  it('should format groups between the hint and rules', () => {
+    const participants: Record<string, Participant> = {
+      'id1': { id: 'id1', name: 'Alice', hint: 'likes cats', group: ' Smith family ', rules: [{ type: 'mustNot', targetParticipantId: 'id2' }] },
+      'id2': { id: 'id2', name: 'Carl', rules: [] },
+    };
+
+    const text = formatParticipantText(participants);
+    expect(text).toBe('Alice (likes cats) #Smith family !Carl\nCarl\n');
+
+    const reparsed = parseParticipantsText(text);
+    expect(reparsed.ok).toBe(true);
+    if (!reparsed.ok) return;
+    expect(Object.values(reparsed.participants).find(p => p.name === 'Alice')?.group).toBe('Smith family');
+  });
+});

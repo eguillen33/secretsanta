@@ -3,6 +3,7 @@ import { X, Plus, Link, LinkBreak } from "@phosphor-icons/react";
 import { Participant, Rule } from '../types';
 import { useTranslation } from 'react-i18next';
 import { produce } from "immer";
+import { normalizeGroup } from "../utils/generatePairs";
 
 interface RulesModalProps {
   isOpen: boolean;
@@ -23,6 +24,14 @@ export function RulesModal({
   const participant = participants[participantId];
   const [localRules, setLocalRules] = useState<Rule[]>(participant.rules);
   const [localHint, setLocalHint] = useState<string>(participant.hint || '');
+  const [localGroup, setLocalGroup] = useState<string>(participant.group || '');
+
+  // Groups typed for other participants, deduplicated case-insensitively
+  const groupSuggestions = [...new Map(
+    Object.values(participants)
+      .filter(p => p.id !== participantId && normalizeGroup(p.group))
+      .map(p => [normalizeGroup(p.group)!, p.group!.trim()])
+  ).values()];
 
   // Add escape key handler
   useEffect(() => {
@@ -58,6 +67,7 @@ export function RulesModal({
     onChangeParticipants(produce(participants, draft => {
       draft[participantId].rules = localRules;
       draft[participantId].hint = localHint || undefined;
+      draft[participantId].group = localGroup.trim() || undefined;
     }));
     onClose();
   };
@@ -87,7 +97,30 @@ export function RulesModal({
             className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
           />
         </div>
-        
+
+        <div className="mb-6">
+          <label htmlFor="participant-group" className="block text-sm font-medium text-gray-700 mb-2">
+            {t('rules.groupLabel')}
+          </label>
+          <input
+            id="participant-group"
+            type="text"
+            list="participant-group-suggestions"
+            value={localGroup}
+            onChange={(e) => setLocalGroup(e.target.value)}
+            placeholder={t('rules.groupPlaceholder')}
+            className="w-full p-2 border rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+          />
+          <datalist id="participant-group-suggestions">
+            {groupSuggestions.map(group => (
+              <option key={group} value={group} />
+            ))}
+          </datalist>
+          <p className="mt-1 text-xs text-gray-500">
+            {t('rules.groupHelp')}
+          </p>
+        </div>
+
         <div className="space-y-4 mb-6">
           {localRules.map((rule, index) => (
             <div key={index} className="flex gap-2 items-center">

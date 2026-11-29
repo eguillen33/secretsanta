@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { RulesModal } from '../components/RulesModal';
-import { GeneratedPairs, generatePairs } from '../utils/generatePairs';
+import { GeneratedPairs, generatePairs, validateParticipants } from '../utils/generatePairs';
 import { Accordion } from '../components/Accordion';
 import { AccordionContainer } from '../components/AccordionContainer';
 import { ParticipantsList } from '../components/ParticipantsList';
@@ -90,12 +90,20 @@ export function Home() {
   const [openSection, setOpenSection] = useState<'participants' | 'links' | 'settings'>('participants');
 
   const handleGeneratePairs = () => {
+    if (Object.keys(participants).length < 2) {
+      alert(t('errors.needMoreParticipants'));
+      return;
+    }
+
+    const validationError = validateParticipants(participants);
+    if (validationError) {
+      alert(t(validationError.key as any, validationError.values));
+      return;
+    }
+
     const assignments = generatePairs(participants);
     if (assignments === null) {
-      alert(Object.keys(participants).length < 2 
-        ? t('errors.needMoreParticipants')
-        : t('errors.invalidPairs')
-      );
+      alert(t('errors.invalidPairs'));
       return;
     }
 

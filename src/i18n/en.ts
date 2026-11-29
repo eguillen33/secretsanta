@@ -12,7 +12,11 @@ export const en = {
     duplicateName: "Duplicate name: {{name}}",
     invalidRuleFormat: "Invalid rule format: {{rule}}",
     unknownParticipant: "Unknown participant in rule: {{name}}",
-    noValidReceivers: "No valid receivers left for this participant",
+    noValidReceivers: "No valid receivers left for {{name}}",
+    multipleGroups: "{{name}} can only be in one group",
+    groupTooLarge: "Group \"{{group}}\" has {{count}} of {{total}} participants. A group can hold at most half of them.",
+    mustRuleInGroup: "{{name}} can't be forced to give to {{target}}: they are in the same group",
+    hashInName: "Names can't contain \"#\": {{name}}",
     line: "Line {{number}}"
   },
   home: {
@@ -58,6 +62,9 @@ export const en = {
     saveRules: "Save Rules",
     hintLabel: 'Gift Hint',
     hintPlaceholder: 'Enter a hint about gift preferences (optional)',
+    groupLabel: 'Group',
+    groupPlaceholder: 'e.g., Smith family (optional)',
+    groupHelp: 'People in the same group never draw each other.',
   },
   links: {
     title: "Links to Share",

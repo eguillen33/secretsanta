@@ -14,7 +14,11 @@ export const fr: Translations = {
     duplicateName: "Nom en double : {{name}}",
     invalidRuleFormat: "Format de règle invalide : {{rule}}",
     unknownParticipant: "Participant inconnu dans la règle : {{name}}",
-    noValidReceivers: "Aucun receveur valide restant pour ce participant",
+    noValidReceivers: "Aucun receveur valide restant pour {{name}}",
+    multipleGroups: "{{name}} ne peut faire partie que d'un seul groupe",
+    groupTooLarge: "Le groupe « {{group}} » contient {{count}} participants sur {{total}}. Un groupe peut en contenir au plus la moitié.",
+    mustRuleInGroup: "{{name}} ne peut pas être forcé·e d'offrir à {{target}} : ils font partie du même groupe",
+    hashInName: "Les noms ne peuvent pas contenir « # » : {{name}}",
     line: "Ligne {{number}}"
   },
   home: {
@@ -60,6 +64,9 @@ export const fr: Translations = {
     saveRules: "Enregistrer les Règles",
     hintLabel: 'Suggestions pour le cadeau',
     hintPlaceholder: 'Entrez une indication sur le type de cadeau adapté à ce participant (optionnel)',
+    groupLabel: 'Groupe',
+    groupPlaceholder: 'ex. : Famille Martin (optionnel)',
+    groupHelp: "Les membres d'un même groupe ne se tirent jamais au sort entre eux.",
   },
   links: {
     title: "Liens à Partager",
