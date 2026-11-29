@@ -122,7 +122,20 @@ export function validateParticipants(participants: Record<string, Participant>, 
     }
   }
 
-  for (const [giverId, candidates] of buildCandidateReceivers(participants)) {
+  // A forced receiver can't receive from anyone else, so remove them from every other giver's options
+  const candidateReceivers = buildCandidateReceivers(participants);
+  for (const participant of list) {
+    const mustRule = participant.rules.find(r => r.type === 'must');
+    if (!mustRule) continue;
+
+    for (const [giverId, candidates] of candidateReceivers) {
+      if (giverId !== participant.id) {
+        candidates.delete(mustRule.targetParticipantId);
+      }
+    }
+  }
+
+  for (const [giverId, candidates] of candidateReceivers) {
     if (candidates.size === 0) {
       return { key: 'errors.noValidReceivers', values: { name: participants[giverId].name } };
     }
