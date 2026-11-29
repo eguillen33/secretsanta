@@ -3,9 +3,14 @@ import { SUPPORTED_LANGUAGES } from '../i18n/config';
 import * as Flags from 'country-flag-icons/react/3x2';
 import { Link } from 'react-router-dom';
 
+// Language code -> country flag; Spanish here is Latin American, so it uses Mexico's flag
+const FLAG_FOR_LANGUAGE: Record<string, string> = {
+  en: `GB`,
+  es: `MX`,
+};
+
 function Flag({className, code}: {className?: string, code: string}) {
-  const upperCode = code.toUpperCase();
-  const fixedCode = upperCode === `EN` ? `GB` : upperCode;
+  const fixedCode = FLAG_FOR_LANGUAGE[code] ?? code.toUpperCase();
 
   const FlagComponent = Flags[fixedCode as keyof typeof Flags];
   return <FlagComponent className={className} />;
@@ -19,7 +24,8 @@ export function MenuItem({icon, to, onClick, children}: {icon: React.ReactNode, 
     </div>
   );
 
-  const className = `flex bg-white/60 hover:bg-white transition-colors rounded shadow px-2 py-1 cursor-pointer items-baseline`;
+  const interactive = to || onClick ? `cursor-pointer` : ``;
+  const className = `flex bg-white/60 hover:bg-white transition-colors rounded shadow px-2 py-1 items-baseline ${interactive}`;
 
   const render = to
     ? to.startsWith(`https://`)

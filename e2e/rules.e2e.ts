@@ -72,8 +72,10 @@ test('a result link shows the right receiver', async ({ page }) => {
   expect(aliceReceiver).toBe('Carl');
 
   await page.getByText('Alice:', { exact: true }).locator('xpath=following-sibling::button[1]').click();
+  // The app writes to the clipboard asynchronously, so wait for the link to land there
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText()), { timeout: 10_000 })
+    .toContain('/secretsanta/pairing?');
   const link = await page.evaluate(() => navigator.clipboard.readText());
-  expect(link).toContain('/secretsanta/pairing?');
 
   await page.goto(link);
   await expect(page.getByRole('heading', { name: 'Your Secret Santa Assignment' })).toBeVisible();
