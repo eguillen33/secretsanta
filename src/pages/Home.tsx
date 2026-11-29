@@ -17,6 +17,7 @@ import { Code, Heart, Rows, Star } from '@phosphor-icons/react';
 import { Settings } from '../components/Settings';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { Layout } from '../components/Layout';
+import { HowItWorks } from '../components/HowItWorks';
 
 function migrateParticipants(value: any) {
   // The first release of the new tool used an array of participants.
@@ -120,11 +121,14 @@ export function Home() {
 
   const menuItems = [
     <div className="flex flex-col space-y-2 lg:flex-row lg:space-y-0 lg:space-x-2">
-      <MenuItem key={`vanity`} to="https://bsky.app/profile/mael.dev" icon={<Star className={`text-orange-500`} weight={`fill`}/>}>
-        {t(`home.vanity`)}
+      <MenuItem key={`vanity`} icon={<Star className={`text-orange-500`} weight={`fill`}/>}>
+        <span className="block">{t(`home.vanity`)}</span>
+        <a className="block text-xs text-blue-700 underline" href="https://github.com/arcanis/secretsanta" target="_blank">
+          {t(`home.basedOn`)}
+        </a>
       </MenuItem>
-      <MenuItem key={`sponsor`} to="https://github.com/sponsors/arcanis?frequency=one-time&sponsor=arcanis" icon={<Heart className={`text-red-700`} weight={`fill`}/>}>
-        {t(`home.sponsor`)}
+      <MenuItem key={`profile`} to="https://github.com/eguillen33" icon={<Heart className={`text-red-700`} weight={`fill`}/>}>
+        {t(`home.profile`)}
       </MenuItem>
     </div>,
   ];
@@ -161,6 +165,7 @@ export function Home() {
                   }}
                 />
               </div>
+              <HowItWorks/>
             </div>
           </PostCard>
         </div>

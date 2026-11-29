@@ -24,8 +24,9 @@ export const en = {
     line: "Line {{number}}"
   },
   home: {
-    vanity: "Project started in winter 2015 by Maël",
-    sponsor: "Support me on GitHub",
+    vanity: "Forked by Ed Guillen in winter of 2026 for Cervantes Christmas",
+    basedOn: "Based on Maël's original",
+    profile: "Ed on GitHub",
     title: "Secret Santa Planner",
     explanation: [
       "Welcome! This tool will help you arrange your holiday gift exchanges. Simply list all participants, and we'll randomly assign pairings according to the rules you set.",
@@ -33,6 +34,14 @@ export const en = {
       "No accounts, no emails, no hassle, and all hosted on <githubLink>GitHub Pages</githubLink> with no backend!",
     ].map(line => `<p>${line}</p>`).join(''),
     exampleLink: "Example link",
+    howItWorks: {
+      title: "How it works",
+      participants: "Add everyone taking part.",
+      groups: "Optional: create groups (like families). People in the same group never draw each other.",
+      rules: "Optional: set rules with the gear icon. <b>Prevent</b> keeps two people apart (both ways). <b>Force</b> makes one person give to another.",
+      generate: "Click <b>Generate Pairings</b>, then send each person their own link.",
+      links: "Each link reveals only that person's match.",
+    },
   },
   pairing: {
     title: "Your Secret Santa Assignment",
